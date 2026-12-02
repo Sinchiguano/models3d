@@ -88,6 +88,7 @@ def main():
     ap.add_argument("--material", choices=["petg", "pla"], default="petg")
     ap.add_argument("--color-change-z", type=float)
     ap.add_argument("--keyring", action="store_true", help="apply keyring_overrides.ini for small raised letters")
+    ap.add_argument("--temp", type=int, help="nozzle temperature for all layers, first layer included (overrides the profile)")
     ap.add_argument("--fine", action="store_true", help="apply keyring_fine_overrides.ini: slow, 0.12 mm layers, ironed tops")
     a = ap.parse_args()
     profile = os.path.join(HERE, "slicer_profiles", f"ender3s1_{a.material}.ini")
@@ -95,13 +96,15 @@ def main():
     if len(stls) > 1 and not a.name:
         sys.exit("Several STLs: give the output name with --name, e.g. --name NATHALY_LEGENDARIO_KEYRINGS")
     base = os.path.join(os.path.dirname(stls[0]), a.name) if a.name else os.path.splitext(stls[0])[0]
-    out = f"{base}_Ender3S1_{a.material.upper()}{'_2COLOR' if a.color_change_z else ''}.gcode"
+    out = f"{base}_Ender3S1_{a.material.upper()}{'_2COLOR' if a.color_change_z else ''}{f'_{a.temp}C' if a.temp else ''}.gcode"
     if len(stls) > 1:  # several models: one plate STL (NAME.stl) sliced as one file
         write_plate(stls, base + ".stl")
         stls = [base + ".stl"]
     overrides = ["--load", os.path.join(HERE, "slicer_profiles", "keyring_overrides.ini")] if a.keyring else []
     if a.fine:
         overrides += ["--load", os.path.join(HERE, "slicer_profiles", "keyring_fine_overrides.ini")]
+    if a.temp:
+        overrides += ["--temperature", str(a.temp), "--first-layer-temperature", str(a.temp)]
     cmd = [find_prusaslicer(), "--export-gcode", "--load", profile, *overrides, "--center", "110,110",
            "--ensure-on-bed", "--output", out, stls[0]]
     subprocess.run(cmd, check=True)
